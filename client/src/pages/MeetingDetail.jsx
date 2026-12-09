@@ -7,10 +7,14 @@ import {
   CalendarClock,
   Clock,
   FileAudio,
+  FileDown,
+  Globe,
   Info,
   ListChecks,
   MessageSquare,
+  Mic,
   RotateCcw,
+  Share2,
   Sparkles,
   Trash2,
   Users,
@@ -20,21 +24,26 @@ import Button from "../components/ui/Button";
 import Skeleton from "../components/ui/Skeleton";
 import ConfirmDialog from "../components/ConfirmDialog";
 import ActionItemCard from "../components/ActionItemCard";
+import MeetingChat from "../components/MeetingChat";
 import PipelineStepper from "../components/PipelineStepper";
 import ProgressBar from "../components/ProgressBar";
+import ShareDialog from "../components/ShareDialog";
 import SectionHeader from "../components/SectionHeader";
 import SpeakerChips from "../components/SpeakerChips";
 import StatusBadge from "../components/StatusBadge";
 import TalkTime from "../components/TalkTime";
+import TranslateBar from "../components/TranslateBar";
 import {
   formatDate,
   formatDuration,
   formatTime,
   initialsOf,
   isFinished,
-  splitSentences,
 } from "../utils";
+import { splitSentences } from "../sentences";
 import { speakerColor, speakerDisplayName } from "../speakers";
+import { exportMeetingPdf } from "../exportPdf";
+import { languageName } from "../languages";
 
 const STUCK_AFTER_MS = 10 * 60 * 1000;
 const PREVIEW_COUNT = 10;
@@ -46,7 +55,10 @@ function MeetingDetail() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [translations, setTranslations] = useState({}); // saved translations, by language code
+  const [viewLanguage, setViewLanguage] = useState(""); // "" means the original
   const pendingActions = useRef(new Set());
 
   const loadMeeting = async () => {
@@ -67,6 +79,30 @@ function MeetingDetail() {
   useEffect(() => {
     if (data?.meeting?.title) document.title = `${data.meeting.title} · ScribWave`;
   }, [data?.meeting?.title]);
+
+  // Translations that were made earlier are saved on the server
+  const isDone = data?.meeting?.status === "done";
+  useEffect(() => {
+    setTranslations({});
+    setViewLanguage("");
+    if (!isDone) return undefined;
+
+    let cancelled = false;
+    api
+      .get(`/api/meetings/${id}/translations`)
+      .then((response) => {
+        if (cancelled) return;
+        const saved = {};
+        (response.data.translations || []).forEach((item) => {
+          saved[item.language] = item;
+        });
+        setTranslations(saved);
+      })
+      .catch(() => {}); // not important: the person can translate again
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isDone]);
 
   // While it is still processing, check again every 3 seconds
   useEffect(() => {
@@ -179,7 +215,23 @@ function MeetingDetail() {
     meeting.durationMs ||
     segments.reduce((max, segment) => Math.max(max, segment.end || 0), 0);
   const labels = [...new Set(segments.map((segment) => segment.speaker))].sort();
-  const sentences = splitSentences(summary?.summaryText);
+
+  // The translated version is used only when it lines up with the action items
+  const originalItems = summary?.actionItems || [];
+  const activeTranslation = viewLanguage ? translations[viewLanguage] : null;
+  const showTranslation =
+    Boolean(activeTranslation) && activeTranslation.actionItems.length === originalItems.length;
+  const shownSummaryText = showTranslation ? activeTranslation.summaryText : summary?.summaryText;
+  const shownItems = originalItems.map((item, index) =>
+    showTranslation
+      ? {
+          ...item,
+          task: activeTranslation.actionItems[index].task,
+          deadline: activeTranslation.actionItems[index].deadline,
+        }
+      : item
+  );
+  const sentences = splitSentences(shownSummaryText);
   const doneCount = (summary?.actionItems || []).filter(
     (item) => item.completed
   ).length;
@@ -187,6 +239,37 @@ function MeetingDetail() {
   const stuck =
     working && Date.now() - new Date(meeting.updatedAt).getTime() > STUCK_AFTER_MS;
   const visibleSegments = showAll ? segments : segments.slice(0, PREVIEW_COUNT);
+  const isShared = Boolean(meeting.shareToken);
+  // The language that was spoken: found by AssemblyAI, or the one chosen on the upload page
+  const spokenLanguage =
+    meeting.detectedLanguage || (meeting.language && meeting.language !== "auto" ? meeting.language : "");
+
+  // The share window tells us the new link (or null when sharing was stopped)
+  const handleShareChange = (token) => {
+    setData((current) => ({
+      ...current,
+      meeting: { ...current.meeting, shareToken: token || undefined },
+    }));
+  };
+
+  const handleExportPdf = () => {
+    try {
+      exportMeetingPdf({
+        meeting,
+        summary: showTranslation
+          ? { ...summary, summaryText: shownSummaryText, actionItems: shownItems }
+          : summary,
+        translatedTo: showTranslation ? activeTranslation.languageName : "",
+        segments,
+        fullText: transcript?.fullText,
+        speakers,
+        durationMs,
+      });
+      toast.info('In the print window, choose "Save as PDF".');
+    } catch {
+      toast.error("Could not make the PDF. Please try again.");
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -206,8 +289,14 @@ function MeetingDetail() {
               <CalendarClock size={15} /> {formatDate(meeting.createdAt)}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <FileAudio size={15} /> {meeting.originalFileName}
+              {meeting.source === "recording" ? <Mic size={15} /> : <FileAudio size={15} />}{" "}
+              {meeting.originalFileName}
             </span>
+            {spokenLanguage && (
+              <span className="inline-flex items-center gap-1.5">
+                <Globe size={15} /> {languageName(spokenLanguage)}
+              </span>
+            )}
             {durationMs > 0 && (
               <span className="inline-flex items-center gap-1.5">
                 <Clock size={15} /> {formatDuration(durationMs)}
@@ -222,6 +311,20 @@ function MeetingDetail() {
             <Button onClick={handleRetry} disabled={busy}>
               <RotateCcw size={15} /> Retry
             </Button>
+          )}
+          {meeting.status === "done" && (
+            <>
+              <Button variant="secondary" onClick={handleExportPdf}>
+                <FileDown size={15} /> Export PDF
+              </Button>
+              <Button
+                variant={isShared ? "primary" : "secondary"}
+                style={isShared ? { backgroundColor: "#0d9488" } : undefined}
+                onClick={() => setShareOpen(true)}
+              >
+                <Share2 size={15} /> {isShared ? "Shared" : "Share"}
+              </Button>
+            </>
           )}
           <Button
             variant="danger"
@@ -281,7 +384,16 @@ function MeetingDetail() {
               subtitle="What was discussed"
               tone="blue"
             />
-            <ul className="space-y-3">
+            {meeting.status === "done" && (
+              <TranslateBar
+                meetingId={meeting._id}
+                translations={translations}
+                active={showTranslation ? viewLanguage : ""}
+                onSelect={setViewLanguage}
+                onAdd={(item) => setTranslations((current) => ({ ...current, [item.language]: item }))}
+              />
+            )}
+            <ul className="space-y-3" lang={showTranslation ? viewLanguage : undefined}>
               {sentences.map((sentence, index) => (
                 <motion.li
                   key={index}
@@ -292,6 +404,7 @@ function MeetingDetail() {
                 >
                   <span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-wave" />
                   <p
+                    dir="auto"
                     className={
                       index === 0
                         ? "text-lg font-semibold leading-snug"
@@ -327,7 +440,7 @@ function MeetingDetail() {
               <>
                 <ProgressBar done={doneCount} total={summary.actionItems.length} />
                 <ul className="space-y-3">
-                  {summary.actionItems.map((item, index) => (
+                  {shownItems.map((item, index) => (
                     <ActionItemCard
                       key={item._id || index}
                       item={item}
@@ -420,7 +533,9 @@ function MeetingDetail() {
                           </span>
                           <span className="text-muted">{formatTime(segment.start)}</span>
                         </div>
-                        <p className="mt-1 text-sm leading-relaxed">{segment.text}</p>
+                        <p dir="auto" className="mt-1 text-sm leading-relaxed">
+                          {segment.text}
+                        </p>
                       </div>
                     </motion.div>
                   );
@@ -438,12 +553,25 @@ function MeetingDetail() {
               </div>
             ) : (
               <p className="rounded-xl bg-surface-2 px-4 py-6 text-center text-sm text-muted">
-                {transcript.fullText || "No speech was detected."}
+                <span dir="auto">{transcript.fullText || "No speech was detected."}</span>
               </p>
             )}
           </div>
         </section>
       )}
+
+      {/* Ask AI: a floating button that opens a side panel */}
+      {summary && meeting.status === "done" && transcript?.fullText?.trim() && (
+        <MeetingChat key={meeting._id} meetingId={meeting._id} title={meeting.title} />
+      )}
+
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        meetingId={meeting._id}
+        token={meeting.shareToken || null}
+        onTokenChange={handleShareChange}
+      />
 
       <ConfirmDialog
         open={confirmDelete}

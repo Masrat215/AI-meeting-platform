@@ -15,6 +15,7 @@ import Upload from "./pages/Upload";
 import MeetingDetail from "./pages/MeetingDetail";
 import Tasks from "./pages/Tasks";
 import Analytics from "./pages/Analytics";
+import SharedMeeting from "./pages/SharedMeeting";
 import NotFound from "./pages/NotFound";
 
 // Old links such as /meetings/123 now live under /app
@@ -28,6 +29,7 @@ const TITLES = [
   [/^\/$/, "ScribWave · AI meeting notes"],
   [/^\/login\/?$/, "Log in"],
   [/^\/register\/?$/, "Create account"],
+  [/^\/shared\/[^/]+\/?$/, "Shared meeting"],
   [/^\/app\/?$/, "Dashboard"],
   [/^\/app\/meetings\/new\/?$/, "New meeting"],
   [/^\/app\/meetings\/[^/]+\/?$/, "Meeting"],
@@ -63,6 +65,8 @@ function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/upload" element={<Navigate to="/app/meetings/new" replace />} />
           <Route path="/meetings/:id" element={<OldMeetingRedirect />} />
+          {/* A shared meeting: anyone with the link can read it, no login */}
+          <Route path="/shared/:token" element={<SharedMeeting />} />
 
           {/* Only for visitors who are not logged in */}
           <Route element={<PublicOnlyRoute />}>

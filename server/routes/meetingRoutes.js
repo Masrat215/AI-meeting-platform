@@ -7,7 +7,9 @@ const checkUploadLimit = require("../middleware/uploadLimit");
 const Meeting = require("../models/Meeting");
 const Transcript = require("../models/Transcript");
 const Summary = require("../models/Summary");
+const Translation = require("../models/Translation");
 const { processMeeting } = require("../services/meetingProcessor");
+const { isSpokenLanguage, isSummaryLanguage } = require("../services/languages");
 
 const router = express.Router();
 
@@ -35,11 +37,20 @@ router.post(
 
       const title = (req.body && req.body.title) || req.file.originalname;
 
+      // Language choices from the upload page. Anything unknown becomes the safe default.
+      const body = req.body || {};
+      const language = isSpokenLanguage(body.language) ? body.language : "auto";
+      const summaryLanguage = isSummaryLanguage(body.summaryLanguage) ? body.summaryLanguage : "same";
+      const source = body.source === "recording" ? "recording" : "upload";
+
       const meeting = await Meeting.create({
         owner: req.user._id,
         title,
         originalFileName: req.file.originalname,
         audioFilePath: req.file.path,
+        language,
+        summaryLanguage,
+        source,
       });
 
       // Reply straight away; the processing continues in the background
@@ -198,6 +209,7 @@ router.delete("/:id", async (req, res) => {
 
     await Transcript.deleteMany({ meetingId: meeting._id });
     await Summary.deleteMany({ meetingId: meeting._id });
+    await Translation.deleteMany({ meetingId: meeting._id });
     await meeting.deleteOne();
 
     res.json({ message: "Meeting deleted" });

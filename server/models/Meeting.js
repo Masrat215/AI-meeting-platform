@@ -23,6 +23,16 @@ const meetingSchema = new mongoose.Schema(
     errorMessage: { type: String },
     // Length of the recording in milliseconds (saved when the transcript is ready)
     durationMs: { type: Number, default: 0 },
+    // Secret code in the public share link. Empty means the meeting is not shared.
+    shareToken: { type: String, index: true },
+    // Language chosen for the recording: "auto" or a code such as "hi" or "kn"
+    language: { type: String, default: "auto" },
+    // Language of the written summary: "same" (as the meeting) or a code such as "en"
+    summaryLanguage: { type: String, default: "same" },
+    // The language that was really spoken (found by AssemblyAI)
+    detectedLanguage: { type: String },
+    // Where the audio came from
+    source: { type: String, enum: ["upload", "recording"], default: "upload" },
   },
   { timestamps: true }
 );

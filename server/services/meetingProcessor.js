@@ -3,6 +3,7 @@ const Transcript = require("../models/Transcript");
 const Summary = require("../models/Summary");
 const { transcribeAudio } = require("./assemblyai");
 const { generateSummary } = require("./gemini");
+const { languageName } = require("./languages");
 
 const processMeeting = async (meetingId) => {
   let stage = "transcription";
@@ -16,7 +17,10 @@ const processMeeting = async (meetingId) => {
     );
     if (!meeting) return; // the meeting was deleted in the meantime
 
-    const result = await transcribeAudio(meeting.audioFilePath);
+    // The language chosen on the upload page ("auto" lets AssemblyAI find it)
+    const result = await transcribeAudio(meeting.audioFilePath, {
+      language: meeting.language || "auto",
+    });
 
     const speakerSegments = (result.utterances || []).map((u) => ({
       speaker: u.speaker,
@@ -36,9 +40,17 @@ const processMeeting = async (meetingId) => {
       ? Math.round(result.audio_duration * 1000)
       : lastSegmentEnd;
 
+    // The language that was really spoken (found by AssemblyAI, or the one chosen)
+    const spokenLanguage =
+      result.language_code || (meeting.language && meeting.language !== "auto" ? meeting.language : "");
+
     await Transcript.create({ meetingId, fullText, speakerSegments });
-    await Meeting.findByIdAndUpdate(meetingId, { status: "transcribed", durationMs });
-    console.log(`Meeting ${meetingId} transcribed`);
+    await Meeting.findByIdAndUpdate(meetingId, {
+      status: "transcribed",
+      durationMs,
+      ...(spokenLanguage ? { detectedLanguage: spokenLanguage } : {}),
+    });
+    console.log(`Meeting ${meetingId} transcribed${spokenLanguage ? ` (${spokenLanguage})` : ""}`);
 
     // ---- Part 2: summary, action items and speaker names ----
     stage = "summary";
@@ -58,7 +70,11 @@ const processMeeting = async (meetingId) => {
           ? speakerSegments.map((s) => `Speaker ${s.speaker}: ${s.text}`).join("\n")
           : fullText;
 
-      const { summary, actionItems, speakers } = await generateSummary(transcriptText);
+      // "same" = write the notes in the language of the meeting
+      const wanted = meeting.summaryLanguage || "same";
+      const { summary, actionItems, speakers } = await generateSummary(transcriptText, {
+        languageName: wanted === "same" ? "" : languageName(wanted),
+      });
       await Summary.create({
         meetingId,
         summaryText: summary,
