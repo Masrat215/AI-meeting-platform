@@ -7,7 +7,9 @@ const checkUploadLimit = require("../middleware/uploadLimit");
 const Meeting = require("../models/Meeting");
 const Transcript = require("../models/Transcript");
 const Summary = require("../models/Summary");
+const Translation = require("../models/Translation");
 const { processMeeting } = require("../services/meetingProcessor");
+const { isSpokenLanguage, isSummaryLanguage } = require("../services/languages");
 
 const router = express.Router();
 
@@ -35,11 +37,20 @@ router.post(
 
       const title = (req.body && req.body.title) || req.file.originalname;
 
+      // Language choices from the upload page. Anything unknown becomes the safe default.
+      const body = req.body || {};
+      const language = isSpokenLanguage(body.language) ? body.language : "auto";
+      const summaryLanguage = isSummaryLanguage(body.summaryLanguage) ? body.summaryLanguage : "same";
+      const source = body.source === "recording" ? "recording" : "upload";
+
       const meeting = await Meeting.create({
         owner: req.user._id,
         title,
         originalFileName: req.file.originalname,
         audioFilePath: req.file.path,
+        language,
+        summaryLanguage,
+        source,
       });
 
       // Reply straight away; the processing continues in the background
@@ -52,13 +63,82 @@ router.post(
   }
 );
 
-// GET /api/meetings -> the user's meetings, newest first
+// Meetings that are still being worked on
+const PROCESSING = ["uploaded", "transcribing", "transcribed", "summarizing"];
+
+// Makes typed text safe to use in a search, so that characters such as
+// ( or .* are treated as plain letters
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Returns a Date, or null when the text is empty or not a real date
+const parseDate = (value) => {
+  if (!value) return null;
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+// GET /api/meetings -> the user's meetings, with search, filters and sorting
+// Optional query: q, status (all|done|processing|failed), from, to,
+// sort (newest|oldest|title), limit (1 to 100, default 10)
 router.get("/", async (req, res) => {
   try {
-    const meetings = await Meeting.find({ owner: req.user._id }).sort({
-      createdAt: -1,
+    const q = String(req.query.q || "").trim().slice(0, 100);
+    const status = String(req.query.status || "all");
+    const sort = String(req.query.sort || "newest");
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
+    const from = parseDate(req.query.from);
+    const to = parseDate(req.query.to);
+
+    const filter = { owner: req.user._id };
+
+    if (q) {
+      const pattern = new RegExp(escapeRegex(q), "i");
+      filter.$or = [{ title: pattern }, { originalFileName: pattern }];
+    }
+
+    if (status === "done" || status === "failed") {
+      filter.status = status;
+    } else if (status === "processing") {
+      filter.status = { $in: PROCESSING };
+    }
+
+    if (from || to) {
+      filter.createdAt = {};
+      if (from) filter.createdAt.$gte = from;
+      if (to) filter.createdAt.$lte = to;
+    }
+
+    const order =
+      sort === "oldest"
+        ? { createdAt: 1 }
+        : sort === "title"
+        ? { title: 1, createdAt: -1 }
+        : { createdAt: -1 };
+
+    const query = Meeting.find(filter).sort(order).limit(limit);
+    // Sort titles without caring about capital letters
+    if (sort === "title") query.collation({ locale: "en", strength: 2 });
+
+    const [meetings, total, allCount, doneCount, failedCount] = await Promise.all([
+      query,
+      Meeting.countDocuments(filter),
+      Meeting.countDocuments({ owner: req.user._id }),
+      Meeting.countDocuments({ owner: req.user._id, status: "done" }),
+      Meeting.countDocuments({ owner: req.user._id, status: "failed" }),
+    ]);
+
+    res.json({
+      meetings,
+      total,
+      hasMore: total > meetings.length,
+      // Totals for all of the user's meetings, whatever the filter is
+      stats: {
+        total: allCount,
+        done: doneCount,
+        failed: failedCount,
+        processing: allCount - doneCount - failedCount,
+      },
     });
-    res.json(meetings);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -129,6 +209,7 @@ router.delete("/:id", async (req, res) => {
 
     await Transcript.deleteMany({ meetingId: meeting._id });
     await Summary.deleteMany({ meetingId: meeting._id });
+    await Translation.deleteMany({ meetingId: meeting._id });
     await meeting.deleteOne();
 
     res.json({ message: "Meeting deleted" });

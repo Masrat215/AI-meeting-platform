@@ -8,10 +8,10 @@ function ProgressBar({ done, total }) {
   return (
     <div className="mb-5">
       <div className="mb-1.5 flex items-center justify-between text-xs font-semibold">
-        <span className={finished ? "text-teal-700 dark:text-teal-300" : "text-muted"}>
+        <span className={finished ? "text-teal-600" : "text-muted"}>
           {finished ? "All tasks done" : `${done} of ${total} done`}
         </span>
-        <span className={finished ? "text-teal-700 dark:text-teal-300" : "text-muted"}>
+        <span className={finished ? "text-teal-600" : "text-muted"}>
           {percent}%
         </span>
       </div>

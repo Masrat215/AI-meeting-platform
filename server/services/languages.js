@@ -1,0 +1,126 @@
+// The languages ScribWave can work with.
+// "accuracy" comes from AssemblyAI's published table (high, good, moderate, low).
+// group "in" = Indian languages (shown first), "w" = English and world languages.
+const LANGUAGES = [
+  { code: "hi", name: "Hindi", native: "हिन्दी", accuracy: "good", group: "in" },
+  { code: "kn", name: "Kannada", native: "ಕನ್ನಡ", accuracy: "low", group: "in" },
+  { code: "te", name: "Telugu", native: "తెలుగు", accuracy: "low", group: "in" },
+  { code: "ta", name: "Tamil", native: "தமிழ்", accuracy: "moderate", group: "in" },
+  { code: "ml", name: "Malayalam", native: "മലയാളം", accuracy: "low", group: "in" },
+  { code: "mr", name: "Marathi", native: "मराठी", accuracy: "moderate", group: "in" },
+  { code: "bn", name: "Bengali", native: "বাংলা", accuracy: "low", group: "in" },
+  { code: "gu", name: "Gujarati", native: "ગુજરાતી", accuracy: "low", group: "in" },
+  { code: "pa", name: "Punjabi", native: "ਪੰਜਾਬੀ", accuracy: "low", group: "in" },
+  { code: "ur", name: "Urdu", native: "اردو", accuracy: "good", group: "in" },
+  { code: "as", name: "Assamese", native: "অসমীয়া", accuracy: "low", group: "in" },
+  { code: "ne", name: "Nepali", native: "नेपाली", accuracy: "low", group: "in" },
+  { code: "sd", name: "Sindhi", native: "سنڌي", accuracy: "low", group: "in" },
+  { code: "sa", name: "Sanskrit", native: "संस्कृतम्", accuracy: "low", group: "in" },
+  { code: "en", name: "English", native: "English", accuracy: "high", group: "w" },
+  { code: "af", name: "Afrikaans", native: "Afrikaans", accuracy: "moderate", group: "w" },
+  { code: "sq", name: "Albanian", native: "Shqip", accuracy: "low", group: "w" },
+  { code: "am", name: "Amharic", native: "አማርኛ", accuracy: "low", group: "w" },
+  { code: "ar", name: "Arabic", native: "العربية", accuracy: "good", group: "w" },
+  { code: "hy", name: "Armenian", native: "Հայերեն", accuracy: "moderate", group: "w" },
+  { code: "az", name: "Azerbaijani", native: "Azərbaycanca", accuracy: "good", group: "w" },
+  { code: "ba", name: "Bashkir", native: "Башҡортса", accuracy: "low", group: "w" },
+  { code: "eu", name: "Basque", native: "Euskara", accuracy: "low", group: "w" },
+  { code: "be", name: "Belarusian", native: "Беларуская", accuracy: "moderate", group: "w" },
+  { code: "bs", name: "Bosnian", native: "Bosanski", accuracy: "good", group: "w" },
+  { code: "br", name: "Breton", native: "Brezhoneg", accuracy: "low", group: "w" },
+  { code: "bg", name: "Bulgarian", native: "Български", accuracy: "good", group: "w" },
+  { code: "my", name: "Burmese", native: "မြန်မာ", accuracy: "low", group: "w" },
+  { code: "yue", name: "Cantonese", native: "粵語", accuracy: "good", group: "w" },
+  { code: "ca", name: "Catalan", native: "Català", accuracy: "high", group: "w" },
+  { code: "zh", name: "Chinese (Mandarin)", native: "中文", accuracy: "good", group: "w" },
+  { code: "hr", name: "Croatian", native: "Hrvatski", accuracy: "good", group: "w" },
+  { code: "cs", name: "Czech", native: "Čeština", accuracy: "good", group: "w" },
+  { code: "da", name: "Danish", native: "Dansk", accuracy: "good", group: "w" },
+  { code: "nl", name: "Dutch", native: "Nederlands", accuracy: "high", group: "w" },
+  { code: "et", name: "Estonian", native: "Eesti", accuracy: "good", group: "w" },
+  { code: "fo", name: "Faroese", native: "Føroyskt", accuracy: "low", group: "w" },
+  { code: "fi", name: "Finnish", native: "Suomi", accuracy: "good", group: "w" },
+  { code: "fr", name: "French", native: "Français", accuracy: "high", group: "w" },
+  { code: "gl", name: "Galician", native: "Galego", accuracy: "good", group: "w" },
+  { code: "ka", name: "Georgian", native: "ქართული", accuracy: "low", group: "w" },
+  { code: "de", name: "German", native: "Deutsch", accuracy: "high", group: "w" },
+  { code: "el", name: "Greek", native: "Ελληνικά", accuracy: "good", group: "w" },
+  { code: "ht", name: "Haitian Creole", native: "Kreyòl ayisyen", accuracy: "low", group: "w" },
+  { code: "ha", name: "Hausa", native: "Hausa", accuracy: "low", group: "w" },
+  { code: "haw", name: "Hawaiian", native: "ʻŌlelo Hawaiʻi", accuracy: "low", group: "w" },
+  { code: "he", name: "Hebrew", native: "עברית", accuracy: "good", group: "w" },
+  { code: "hu", name: "Hungarian", native: "Magyar", accuracy: "good", group: "w" },
+  { code: "is", name: "Icelandic", native: "Íslenska", accuracy: "moderate", group: "w" },
+  { code: "id", name: "Indonesian", native: "Bahasa Indonesia", accuracy: "high", group: "w" },
+  { code: "it", name: "Italian", native: "Italiano", accuracy: "high", group: "w" },
+  { code: "ja", name: "Japanese", native: "日本語", accuracy: "high", group: "w" },
+  { code: "jw", name: "Javanese", native: "Basa Jawa", accuracy: "low", group: "w" },
+  { code: "kk", name: "Kazakh", native: "Қазақша", accuracy: "moderate", group: "w" },
+  { code: "km", name: "Khmer", native: "ខ្មែរ", accuracy: "low", group: "w" },
+  { code: "ko", name: "Korean", native: "한국어", accuracy: "good", group: "w" },
+  { code: "lo", name: "Lao", native: "ລາວ", accuracy: "low", group: "w" },
+  { code: "la", name: "Latin", native: "Latina", accuracy: "low", group: "w" },
+  { code: "lv", name: "Latvian", native: "Latviešu", accuracy: "moderate", group: "w" },
+  { code: "ln", name: "Lingala", native: "Lingála", accuracy: "low", group: "w" },
+  { code: "lt", name: "Lithuanian", native: "Lietuvių", accuracy: "moderate", group: "w" },
+  { code: "lb", name: "Luxembourgish", native: "Lëtzebuergesch", accuracy: "low", group: "w" },
+  { code: "mk", name: "Macedonian", native: "Македонски", accuracy: "good", group: "w" },
+  { code: "mg", name: "Malagasy", native: "Malagasy", accuracy: "low", group: "w" },
+  { code: "ms", name: "Malay", native: "Bahasa Melayu", accuracy: "good", group: "w" },
+  { code: "mt", name: "Maltese", native: "Malti", accuracy: "low", group: "w" },
+  { code: "mi", name: "Maori", native: "Māori", accuracy: "moderate", group: "w" },
+  { code: "mn", name: "Mongolian", native: "Монгол", accuracy: "low", group: "w" },
+  { code: "no", name: "Norwegian", native: "Norsk", accuracy: "good", group: "w" },
+  { code: "nn", name: "Norwegian Nynorsk", native: "Nynorsk", accuracy: "low", group: "w" },
+  { code: "oc", name: "Occitan", native: "Occitan", accuracy: "low", group: "w" },
+  { code: "ps", name: "Pashto", native: "پښتو", accuracy: "low", group: "w" },
+  { code: "fa", name: "Persian (Farsi)", native: "فارسی", accuracy: "moderate", group: "w" },
+  { code: "pl", name: "Polish", native: "Polski", accuracy: "high", group: "w" },
+  { code: "pt", name: "Portuguese", native: "Português", accuracy: "high", group: "w" },
+  { code: "ro", name: "Romanian", native: "Română", accuracy: "good", group: "w" },
+  { code: "ru", name: "Russian", native: "Русский", accuracy: "high", group: "w" },
+  { code: "sr", name: "Serbian", native: "Српски", accuracy: "low", group: "w" },
+  { code: "sn", name: "Shona", native: "chiShona", accuracy: "low", group: "w" },
+  { code: "si", name: "Sinhala", native: "සිංහල", accuracy: "low", group: "w" },
+  { code: "sk", name: "Slovak", native: "Slovenčina", accuracy: "good", group: "w" },
+  { code: "sl", name: "Slovenian", native: "Slovenščina", accuracy: "moderate", group: "w" },
+  { code: "so", name: "Somali", native: "Soomaali", accuracy: "low", group: "w" },
+  { code: "es", name: "Spanish", native: "Español", accuracy: "high", group: "w" },
+  { code: "su", name: "Sundanese", native: "Basa Sunda", accuracy: "low", group: "w" },
+  { code: "sw", name: "Swahili", native: "Kiswahili", accuracy: "moderate", group: "w" },
+  { code: "sv", name: "Swedish", native: "Svenska", accuracy: "high", group: "w" },
+  { code: "tl", name: "Tagalog", native: "Tagalog", accuracy: "good", group: "w" },
+  { code: "tg", name: "Tajik", native: "Тоҷикӣ", accuracy: "low", group: "w" },
+  { code: "tt", name: "Tatar", native: "Татарча", accuracy: "low", group: "w" },
+  { code: "th", name: "Thai", native: "ไทย", accuracy: "good", group: "w" },
+  { code: "bo", name: "Tibetan", native: "བོད་སྐད་", accuracy: "low", group: "w" },
+  { code: "tr", name: "Turkish", native: "Türkçe", accuracy: "high", group: "w" },
+  { code: "tk", name: "Turkmen", native: "Türkmençe", accuracy: "low", group: "w" },
+  { code: "uk", name: "Ukrainian", native: "Українська", accuracy: "high", group: "w" },
+  { code: "uz", name: "Uzbek", native: "Oʻzbekcha", accuracy: "low", group: "w" },
+  { code: "vi", name: "Vietnamese", native: "Tiếng Việt", accuracy: "good", group: "w" },
+  { code: "cy", name: "Welsh", native: "Cymraeg", accuracy: "moderate", group: "w" },
+  { code: "xh", name: "Xhosa", native: "isiXhosa", accuracy: "moderate", group: "w" },
+  { code: "yi", name: "Yiddish", native: "ייִדיש", accuracy: "low", group: "w" },
+  { code: "yo", name: "Yoruba", native: "Yorùbá", accuracy: "low", group: "w" },
+  { code: "zu", name: "Zulu", native: "isiZulu", accuracy: "moderate", group: "w" },
+];
+
+const BY_CODE = new Map(LANGUAGES.map((language) => [language.code, language]));
+
+// What the person can pick as the language spoken in the recording
+const isSpokenLanguage = (code) => code === "auto" || BY_CODE.has(code);
+
+// What the person can pick for the language of the written summary
+const isSummaryLanguage = (code) => code === "same" || BY_CODE.has(code);
+
+// "kn" -> "Kannada". Unknown codes (for example "en_us") are shown as they are.
+const languageName = (code) => {
+  const found = BY_CODE.get(code);
+  if (found) return found.name;
+  const base = String(code || "").split("_")[0];
+  const baseFound = BY_CODE.get(base);
+  return baseFound ? baseFound.name : String(code || "");
+};
+
+module.exports = { LANGUAGES, isSpokenLanguage, isSummaryLanguage, languageName };

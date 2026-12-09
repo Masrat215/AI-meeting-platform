@@ -7,6 +7,10 @@ const Meeting = require("./models/Meeting");
 const authRoutes = require("./routes/authRoutes");
 const meetingRoutes = require("./routes/meetingRoutes");
 const taskRoutes = require("./routes/taskRoutes");
+const analyticsRoutes = require("./routes/analyticsRoutes");
+const chatRoutes = require("./routes/chatRoutes");
+const translateRoutes = require("./routes/translateRoutes");
+const { ownerRouter: shareOwnerRoutes, publicRouter: sharePublicRoutes } = require("./routes/shareRoutes");
 
 // The server cannot sign people in without this secret key
 if (!process.env.JWT_SECRET) {
@@ -36,8 +40,14 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/meetings", chatRoutes);
+app.use("/api/meetings", translateRoutes);
+app.use("/api/meetings", shareOwnerRoutes);
 app.use("/api/meetings", meetingRoutes);
 app.use("/api/tasks", taskRoutes);
+app.use("/api/analytics", analyticsRoutes);
+// Public, read-only pages for meetings that the owner chose to share
+app.use("/api/shared", sharePublicRoutes);
 
 // Handles errors such as a wrong file type or a file that is too large
 app.use((err, req, res, next) => {
